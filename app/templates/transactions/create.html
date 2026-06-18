@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}New Transaction{% endblock %}
+{% block page_title %}New Transaction{% endblock %}
+{% block content %}
+<div class="max-w-3xl">
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-6">
+    <h2 class="text-lg font-semibold text-slate-800 mb-1">Create Transaction</h2>
+    <p class="text-sm text-slate-400 mb-6">Transactions above €50,000 require approver authorisation. Fraud rules apply automatically.</p>
+
+    <form method="POST" action="{{ url_for('transactions.create') }}" class="space-y-6">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        {% for side, prefix in [('Sender','sender'), ('Receiver','receiver')] %}
+        <div class="space-y-4">
+          <h3 class="text-sm font-semibold text-slate-600 border-b border-slate-100 pb-2">{{ side }}</h3>
+          {% for field, label, ph in [
+            (prefix+'_name', 'Name *', 'Acme Corp / John Doe'),
+            (prefix+'_account', 'IBAN / Account *', 'DE89370400440532013000'),
+            (prefix+'_bank', 'Bank', 'Deutsche Bank'),
+            (prefix+'_country', 'Country Code', 'DE'),
+          ] %}
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">{{ label }}</label>
+            <input type="text" name="{{ field }}" placeholder="{{ ph }}"
+              {% if '*' in label %}required{% endif %}
+              {% if 'country' in field %}maxlength="2"{% endif %}
+              class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl
+                     focus:outline-none focus:ring-2 focus:ring-navy-500 focus:border-transparent bg-slate-50">
+          </div>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="border-t border-slate-100 pt-5">
+        <h3 class="text-sm font-semibold text-slate-600 mb-4">Financial Details</h3>
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">Amount *</label>
+            <div class="relative">
+              <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-medium">€</span>
+              <input type="number" name="amount" step="0.01" min="0.01" required
+                class="w-full pl-8 pr-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-500 bg-slate-50"
+                placeholder="0.00">
+            </div>
+            <p class="text-xs text-slate-400 mt-1">Amounts ≥ €50,000 need approval</p>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">Currency</label>
+            <select name="currency" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-500 bg-slate-50">
+              {% for c in currencies %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">Type *</label>
+            <select name="tx_type" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-500 bg-slate-50">
+              {% for t in tx_types %}<option value="{{ t }}">{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-4 mt-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">Priority</label>
+            <select name="priority" class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-500 bg-slate-50">
+              {% for p in ['LOW','NORMAL','HIGH','URGENT'] %}<option value="{{ p }}" {{ 'selected' if p=='NORMAL' }}>{{ p }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">Reference Note</label>
+            <input type="text" name="reference_note" maxlength="140"
+              class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-500 bg-slate-50"
+              placeholder="INV-2024-0042">
+          </div>
+        </div>
+        <div class="mt-4">
+          <label class="block text-xs font-semibold text-slate-500 mb-1.5 uppercase tracking-wide">Description</label>
+          <textarea name="description" rows="2"
+            class="w-full px-3 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-navy-500 bg-slate-50 resize-none"
+            placeholder="Optional payment description…"></textarea>
+        </div>
+      </div>
+
+      <div class="flex gap-3 pt-2 border-t border-slate-100">
+        <button type="submit"
+          class="bg-navy-600 hover:bg-navy-700 text-white px-6 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm">
+          Submit Transaction
+        </button>
+        <a href="{{ url_for('transactions.list_transactions') }}"
+           class="px-6 py-2.5 text-sm font-medium text-slate-600 border border-slate-300 rounded-xl hover:bg-slate-50 transition-colors">
+          Cancel
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

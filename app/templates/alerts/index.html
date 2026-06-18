@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}Fraud & Alerts{% endblock %}
+{% block page_title %}Fraud & Alerts{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <div>
+    <h2 class="text-xl font-bold text-slate-800">Fraud & Suspicious Activity</h2>
+    <p class="text-sm text-slate-400">Rule-based detection — automated monitoring</p>
+  </div>
+
+  <!-- Stats -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    {% for label, val, bg, text in [
+      ('Open Alerts',  stats.open,     'bg-white border-slate-200',   'text-red-500'),
+      ('Critical',     stats.critical, 'bg-white border-red-100',     'text-red-700'),
+      ('High',         stats.high,     'bg-white border-orange-100',  'text-orange-500'),
+      ('Medium',       stats.medium,   'bg-white border-amber-100',   'text-amber-500'),
+    ] %}
+    <div class="{{ bg }} border rounded-xl shadow-sm p-4 text-center">
+      <p class="text-3xl font-bold {{ text }}">{{ val }}</p>
+      <p class="text-xs text-slate-400 mt-1">{{ label }}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Filter tabs -->
+  <div class="flex gap-2 flex-wrap">
+    <a href="{{ url_for('alerts.index') }}"
+       class="px-4 py-2 rounded-xl text-sm font-medium transition-colors
+              {% if not severity and not resolved %}bg-navy-600 text-white shadow-sm{% else %}bg-white text-slate-600 border border-slate-300 hover:bg-slate-50{% endif %}">
+      All Open
+    </a>
+    {% for sev, color in [('CRITICAL','red'),('HIGH','orange'),('MEDIUM','amber'),('LOW','blue')] %}
+    <a href="{{ url_for('alerts.index', severity=sev) }}"
+       class="px-4 py-2 rounded-xl text-sm font-medium transition-colors
+              {% if severity == sev %}bg-navy-600 text-white shadow-sm{% else %}bg-white text-slate-600 border border-slate-300 hover:bg-slate-50{% endif %}">
+      {{ sev }}
+    </a>
+    {% endfor %}
+    <a href="{{ url_for('alerts.index', resolved='true') }}"
+       class="px-4 py-2 rounded-xl text-sm font-medium bg-white text-slate-600 border border-slate-300 hover:bg-slate-50 transition-colors
+              {% if resolved %}ring-2 ring-navy-500{% endif %}">
+      ✓ Resolved
+    </a>
+  </div>
+
+  <!-- Alert list -->
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+    {% if alerts %}
+    <div class="divide-y divide-slate-100">
+      {% for alert in alerts %}
+      <div class="px-6 py-4 flex items-start gap-4 flex-wrap
+                  border-l-4 {% if alert['severity']=='CRITICAL' %}border-red-500
+                  {% elif alert['severity']=='HIGH' %}border-orange-500
+                  {% elif alert['severity']=='MEDIUM' %}border-amber-400
+                  {% else %}border-blue-400{% endif %}">
+
+        <div class="shrink-0 pt-0.5">
+          <span class="px-2.5 py-1 rounded-lg text-xs font-bold
+            {% if alert['severity']=='CRITICAL' %}bg-red-100 text-red-700
+            {% elif alert['severity']=='HIGH' %}bg-orange-100 text-orange-700
+            {% elif alert['severity']=='MEDIUM' %}bg-amber-100 text-amber-700
+            {% else %}bg-blue-100 text-blue-700{% endif %}">
+            {{ alert['severity'] }}
+          </span>
+        </div>
+
+        <div class="flex-1 min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-semibold text-slate-800 text-sm">{{ alert['alert_type'].replace('_',' ') }}</span>
+            {% if alert['reference'] %}
+            <a href="{{ url_for('transactions.detail', tx_id=alert['transaction_id']) }}"
+               class="text-navy-600 hover:text-navy-800 text-xs font-mono font-medium">
+              → {{ alert['reference'] }}
+            </a>
+            {% endif %}
+            {% if alert['amount'] %}
+            <span class="text-xs text-slate-500 bg-slate-100 px-2 py-0.5 rounded">
+              {{ '{:,.2f}'.format(alert['amount']) }} {{ alert['currency'] }}
+            </span>
+            {% endif %}
+          </div>
+          <p class="text-sm text-slate-600 mt-1">{{ alert['description'] }}</p>
+          <p class="text-xs text-slate-400 mt-1">Detected {{ alert['created_at'][:16] }}</p>
+          {% if alert['is_resolved'] and alert['resolution_note'] %}
+          <p class="text-xs text-emerald-600 mt-1">✓ {{ alert['resolution_note'] }}</p>
+          {% endif %}
+        </div>
+
+        {% if not alert['is_resolved'] %}
+        <div class="shrink-0">
+          <form method="POST" action="{{ url_for('alerts.resolve', alert_id=alert['id']) }}" class="flex gap-2 items-center">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="text" name="note" value="Reviewed and cleared."
+              class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-500 w-44">
+            <button class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap">
+              ✓ Resolve
+            </button>
+          </form>
+        </div>
+        {% else %}
+        <span class="text-xs text-emerald-600 font-medium shrink-0 self-start pt-1">✓ Resolved</span>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="px-6 py-20 text-center text-slate-400">
+      <div class="text-5xl mb-4">🛡️</div>
+      <p class="font-semibold text-lg text-slate-600">
+        {% if resolved %}No resolved alerts{% else %}No open alerts{% endif %}
+      </p>
+      <p class="text-sm mt-1">
+        {% if resolved %}Check the open alerts tab{% else %}System is clean — no suspicious activity detected{% endif %}
+      </p>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

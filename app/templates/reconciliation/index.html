@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}Reconciliation{% endblock %}
+{% block page_title %}Reconciliation{% endblock %}
+{% block content %}
+<div class="space-y-5">
+  <div class="flex items-center justify-between flex-wrap gap-3">
+    <div>
+      <h2 class="text-xl font-bold text-slate-800">Reconciliation</h2>
+      <p class="text-sm text-slate-400">Match settled transactions against external bank records</p>
+    </div>
+    <form method="POST" action="{{ url_for('reconciliation.run_reconciliation') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="bg-navy-600 hover:bg-navy-700 text-white px-5 py-2.5 rounded-xl text-sm font-semibold transition-colors shadow-sm flex items-center gap-2">
+        🔁 Run Reconciliation
+      </button>
+    </form>
+  </div>
+
+  <!-- Run History -->
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+    <div class="px-6 py-4 border-b border-slate-100">
+      <h3 class="font-semibold text-slate-800">Run History</h3>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead class="bg-slate-50 text-xs text-slate-400 uppercase tracking-wide">
+          <tr>
+            {% for h in ['Run','Started','By','Total','Matched','Mismatches','Match Rate','Status'] %}
+            <th class="px-5 py-3 text-{% if h in ['Total','Matched','Mismatches'] %}center{% else %}left{% endif %}">{{ h }}</th>
+            {% endfor %}
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for run in runs %}
+          {% set rate = (run['matched'] / run['total_checked'] * 100) if run['total_checked'] > 0 else 0 %}
+          <tr class="hover:bg-slate-50">
+            <td class="px-5 py-3 font-mono text-xs text-navy-600">#{{ run['id'] }}</td>
+            <td class="px-5 py-3 text-xs text-slate-500 whitespace-nowrap">{{ run['started_at'][:16] }}</td>
+            <td class="px-5 py-3 text-xs text-slate-600">{{ run['username'] or '—' }}</td>
+            <td class="px-5 py-3 text-center font-medium">{{ run['total_checked'] }}</td>
+            <td class="px-5 py-3 text-center text-emerald-600 font-medium">{{ run['matched'] }}</td>
+            <td class="px-5 py-3 text-center text-red-500 font-medium">{{ run['mismatched'] }}</td>
+            <td class="px-5 py-3">
+              <div class="flex items-center gap-2">
+                <div class="w-20 h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                  <div class="h-full rounded-full {% if rate >= 90 %}bg-emerald-500{% elif rate >= 70 %}bg-amber-400{% else %}bg-red-500{% endif %}"
+                       style="width:{{ rate|round(0) }}%"></div>
+                </div>
+                <span class="text-xs font-medium text-slate-600">{{ rate|round(1) }}%</span>
+              </div>
+            </td>
+            <td class="px-5 py-3">
+              <span class="px-2 py-0.5 rounded-full text-xs font-semibold
+                {% if run['status']=='COMPLETED' %}bg-emerald-100 text-emerald-700
+                {% elif run['status']=='RUNNING' %}bg-blue-100 text-blue-700
+                {% else %}bg-red-100 text-red-700{% endif %}">{{ run['status'] }}</span>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="px-6 py-12 text-center text-slate-400">
+            No runs yet. Click "Run Reconciliation" to start.
+          </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Mismatches -->
+  {% if latest and items %}
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm">
+    <div class="px-6 py-4 border-b border-slate-100 flex items-center gap-3">
+      <h3 class="font-semibold text-slate-800">🔴 Unresolved Mismatches — Run #{{ latest['id'] }}</h3>
+      <span class="bg-red-100 text-red-700 text-xs font-bold px-2.5 py-0.5 rounded-full">{{ items|length }}</span>
+    </div>
+    <div class="divide-y divide-slate-100">
+      {% for item in items %}
+      <div class="px-6 py-4 flex items-start gap-4 flex-wrap">
+        <div class="flex-1 min-w-0">
+          {% if item['reference'] %}
+          <a href="{{ url_for('transactions.detail', tx_id=item['transaction_id']) }}"
+             class="font-mono text-navy-600 hover:text-navy-800 text-xs font-semibold">{{ item['reference'] }}</a>
+          {% endif %}
+          <div class="mt-1">
+            <span class="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded font-medium">
+              {{ item['issue_type'].replace('_',' ') }}
+            </span>
+          </div>
+          <div class="flex gap-4 mt-2 text-xs flex-wrap">
+            <span>Expected: <code class="bg-red-50 text-red-600 px-1.5 py-0.5 rounded">{{ item['expected_value'] }}</code></span>
+            <span>Actual: <code class="bg-emerald-50 text-emerald-600 px-1.5 py-0.5 rounded">{{ item['actual_value'] }}</code></span>
+          </div>
+        </div>
+        <form method="POST" action="{{ url_for('reconciliation.resolve_item', item_id=item['id']) }}" class="flex gap-2 items-end">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="text" name="notes" value="Manual match confirmed." placeholder="Resolution note"
+            class="px-3 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-navy-500 w-48">
+          <button class="bg-navy-600 hover:bg-navy-700 text-white px-4 py-1.5 rounded-lg text-xs font-semibold transition-colors">✓ Resolve</button>
+        </form>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% elif latest %}
+  <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-8 text-center">
+    <div class="text-4xl mb-3">🎉</div>
+    <p class="font-semibold text-emerald-700 text-lg">All items matched!</p>
+    <p class="text-sm text-emerald-600 mt-1">Run #{{ latest['id'] }} — {{ ((latest['matched']/latest['total_checked']*100) if latest['total_checked'] else 0)|round(1) }}% match rate</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_title %}Notifications{% endblock %}
+{% block content %}
+<div class="max-w-2xl space-y-4">
+  <div class="flex items-center justify-between">
+    <h2 class="text-xl font-bold text-slate-800">Notifications</h2>
+    <span class="text-xs text-slate-400">{{ notifications|length }} total</span>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-200 shadow-sm divide-y divide-slate-100">
+    {% for n in notifications %}
+    <div class="px-5 py-4 flex items-start gap-3 {% if not n['is_read'] %}bg-blue-50/30{% endif %}">
+      <div class="w-2 h-2 rounded-full mt-2 shrink-0
+        {% if n['category']=='danger' %}bg-red-400
+        {% elif n['category']=='warning' %}bg-amber-400
+        {% elif n['category']=='success' %}bg-emerald-400
+        {% else %}bg-blue-400{% endif %}">
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="flex items-baseline gap-2">
+          <p class="text-sm font-semibold text-slate-800">{{ n['title'] }}</p>
+          {% if not n['is_read'] %}
+          <span class="text-xs bg-blue-100 text-blue-600 px-1.5 py-0.5 rounded font-medium">New</span>
+          {% endif %}
+        </div>
+        <p class="text-sm text-slate-600 mt-0.5">{{ n['message'] }}</p>
+        <p class="text-xs text-slate-400 mt-1">{{ n['created_at'][:16] }}</p>
+      </div>
+      {% if n['link'] %}
+      <a href="{{ n['link'] }}" class="text-xs text-navy-600 hover:text-navy-800 font-medium shrink-0 self-start mt-1">View →</a>
+      {% endif %}
+    </div>
+    {% else %}
+    <div class="px-6 py-20 text-center text-slate-400">
+      <div class="text-4xl mb-3">🔔</div>
+      <p class="font-medium text-slate-600">No notifications</p>
+      <p class="text-sm mt-1">You're all caught up</p>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>{% block title %}CedacriTX{% endblock %} — Cedacri International</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: {
+        colors: {
+          navy: { 50:'#EEF2F7',100:'#D5E0EE',200:'#ABBDC0',300:'#7B99B5',
+                  400:'#4A74A0',500:'#2A5080',600:'#1E3A5F',700:'#172E4D',800:'#11233B',900:'#0A1628' },
+        },
+        fontFamily: { sans: ['Inter','system-ui','sans-serif'] }
+      }}
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    ::-webkit-scrollbar{width:5px;height:5px}
+    ::-webkit-scrollbar-track{background:#f1f5f9}
+    ::-webkit-scrollbar-thumb{background:#94a3b8;border-radius:3px}
+    #sidebar{transition:transform .25s ease}
+    .toast{animation:tsIn .3s ease,tsOut .4s ease 3.8s forwards}
+    @keyframes tsIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
+    @keyframes tsOut{to{opacity:0;pointer-events:none}}
+    .badge-PENDING    {background:#fef3c7;color:#92400e}
+    .badge-PROCESSING {background:#dbeafe;color:#1e40af}
+    .badge-APPROVED   {background:#cffafe;color:#164e63}
+    .badge-SETTLED    {background:#dcfce7;color:#14532d}
+    .badge-REJECTED   {background:#fee2e2;color:#991b1b}
+    .badge-FLAGGED    {background:#ffedd5;color:#9a3412}
+    .nav-active{background:rgba(255,255,255,0.12);color:#fff}
+    .dark #main-bg{background:#0f172a}
+    .dark .card{background:#1e293b;border-color:#334155}
+  </style>
+  {% block extra_head %}{% endblock %}
+</head>
+
+<body class="h-full bg-slate-100 font-sans antialiased" id="main-bg">
+
+{% if current_user %}
+<!-- ── SIDEBAR ─────────────────────────────────────────────────── -->
+<aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-navy-600 text-slate-200 flex flex-col shadow-2xl lg:translate-x-0 -translate-x-full">
+
+  <!-- Logo -->
+  <div class="flex items-center gap-3 px-5 py-5 border-b border-navy-700">
+    <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center text-white font-bold text-lg shadow-lg">C</div>
+    <div>
+      <div class="text-white font-semibold text-sm">CedacriTX</div>
+      <div class="text-navy-300 text-xs">Transaction Platform</div>
+    </div>
+  </div>
+
+  <!-- Navigation -->
+  <nav class="flex-1 overflow-y-auto py-4 px-3 space-y-0.5">
+    {% set nav = [
+      ('dashboard.index',               '📊', 'Dashboard'),
+      ('transactions.list_transactions','💳', 'Transactions'),
+      ('transactions.create',           '➕', 'New Transaction'),
+      ('approvals.index',               '✅', 'Approvals'),
+      ('reconciliation.index',          '🔁', 'Reconciliation'),
+      ('reports.index',                 '📈', 'Reports'),
+      ('alerts.index',                  '🚨', 'Fraud & Alerts'),
+      ('alerts.notifications',          '🔔', 'Notifications'),
+    ] %}
+    {% for ep, icon, label in nav %}
+    <a href="{{ url_for(ep) }}"
+       class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-navy-200
+              hover:bg-white/10 hover:text-white transition-colors
+              {% if request.endpoint == ep or (request.endpoint and request.endpoint.startswith(ep.split('.')[0]+'.' )) %}nav-active{% endif %}">
+      <span class="w-5 text-center text-base">{{ icon }}</span>{{ label }}
+      {% if label == 'Notifications' and unread_notifications > 0 %}
+        <span class="ml-auto bg-red-500 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">{{ unread_notifications }}</span>
+      {% endif %}
+    </a>
+    {% endfor %}
+  </nav>
+
+  <!-- Bottom user -->
+  <div class="border-t border-navy-700 px-4 py-4">
+    <div class="flex items-center gap-3">
+      <div class="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center text-white text-xs font-bold">
+        {{ (current_user['full_name'] or current_user['username'])[0]|upper }}
+      </div>
+      <div class="flex-1 min-w-0">
+        <div class="text-white text-sm font-medium truncate">{{ current_user['full_name'] or current_user['username'] }}</div>
+        <div class="text-navy-300 text-xs capitalize">{{ current_user['role'] }}</div>
+      </div>
+      <a href="{{ url_for('auth.logout') }}" title="Logout" class="text-navy-300 hover:text-white text-lg">⏏</a>
+    </div>
+  </div>
+</aside>
+
+<!-- Overlay (mobile) -->
+<div id="overlay" class="fixed inset-0 z-30 bg-black/50 hidden lg:hidden" onclick="closeSidebar()"></div>
+{% endif %}
+
+<!-- ── MAIN WRAPPER ───────────────────────────────────────────── -->
+<div class="{% if current_user %}lg:ml-64{% endif %} flex flex-col min-h-screen">
+
+  {% if current_user %}
+  <!-- TOP NAVBAR -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-sm">
+    <div class="flex items-center justify-between h-14 px-4 sm:px-6">
+      <div class="flex items-center gap-3">
+        <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg text-slate-500 hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+          </svg>
+        </button>
+        <span class="text-sm font-semibold text-navy-700 hidden sm:block">{% block page_title %}Dashboard{% endblock %}</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Dark mode -->
+        <button onclick="toggleDark()" title="Toggle dark mode"
+                class="p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/>
+          </svg>
+        </button>
+
+        <!-- Bell -->
+        <a href="{{ url_for('alerts.notifications') }}"
+           class="relative p-2 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+          </svg>
+          {% if unread_notifications > 0 %}
+          <span class="absolute top-1 right-1 w-4 h-4 bg-red-500 text-white text-xs rounded-full flex items-center justify-center font-bold leading-none">
+            {{ unread_notifications if unread_notifications < 10 else '9+' }}
+          </span>
+          {% endif %}
+        </a>
+
+        <!-- Avatar -->
+        <div class="flex items-center gap-2 pl-2 border-l border-slate-200">
+          <div class="w-8 h-8 rounded-full bg-navy-600 flex items-center justify-center text-white text-xs font-bold">
+            {{ (current_user['full_name'] or current_user['username'])[0]|upper }}
+          </div>
+          <span class="hidden sm:block text-sm font-medium text-slate-700">
+            {{ current_user['full_name'] or current_user['username'] }}
+          </span>
+        </div>
+      </div>
+    </div>
+  </header>
+  {% endif %}
+
+  <!-- FLASH TOASTS -->
+  <div class="fixed top-16 right-4 z-50 space-y-2 pointer-events-none w-80">
+    {% with messages = get_flashed_messages(with_categories=True) %}
+    {% for cat, msg in messages %}
+    {% set clr = {'success':'bg-emerald-600','danger':'bg-red-600','warning':'bg-amber-500','info':'bg-blue-600'} %}
+    <div class="toast pointer-events-auto flex items-start gap-3 px-4 py-3 rounded-xl shadow-xl text-white text-sm font-medium
+                {{ clr.get(cat,'bg-slate-700') }}">
+      <span class="flex-1">{{ msg }}</span>
+      <button onclick="this.parentElement.remove()" class="text-white/70 hover:text-white mt-0.5 shrink-0">✕</button>
+    </div>
+    {% endfor %}
+    {% endwith %}
+  </div>
+
+  <!-- PAGE CONTENT -->
+  <main class="flex-1 p-4 sm:p-6">{% block content %}{% endblock %}</main>
+
+  {% if current_user %}
+  <footer class="text-center text-xs text-slate-400 py-3 border-t border-slate-200 bg-white">
+    © 2024 Cedacri International · Transaction Management Platform v1.0
+  </footer>
+  {% endif %}
+</div>
+
+<script>
+function toggleSidebar(){
+  document.getElementById('sidebar').classList.toggle('-translate-x-full');
+  document.getElementById('overlay').classList.toggle('hidden');
+}
+function closeSidebar(){
+  document.getElementById('sidebar').classList.add('-translate-x-full');
+  document.getElementById('overlay').classList.add('hidden');
+}
+function toggleDark(){
+  document.documentElement.classList.toggle('dark');
+  document.getElementById('main-bg').classList.toggle('bg-slate-100');
+  document.getElementById('main-bg').classList.toggle('bg-slate-900');
+  localStorage.setItem('theme', document.documentElement.classList.contains('dark')?'dark':'light');
+}
+if(localStorage.getItem('theme')==='dark'){
+  document.documentElement.classList.add('dark');
+  document.getElementById('main-bg')?.classList.replace('bg-slate-100','bg-slate-900');
+}
+setTimeout(()=>document.querySelectorAll('.toast').forEach(e=>e.remove()), 4200);
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
