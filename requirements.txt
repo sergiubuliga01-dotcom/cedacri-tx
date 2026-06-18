@@ -1,14 +1,4 @@
-# Cedacri Transaction Platform – Requirements
-# All dependencies ship with standard Python or are pre-installed
-
-# Web framework (pre-installed)
-flask>=3.0
-
-# Excel export (pre-installed)
-openpyxl>=3.1
-
-# PDF export (pre-installed)
-reportlab>=4.0
-
-# Seed data generation (stdlib Faker alternative used inline)
-# No extra packages needed — app uses only stdlib + flask + openpyxl + reportlab
+flask
+openpyxl
+reportlab
+gunicorn
